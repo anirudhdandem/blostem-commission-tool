@@ -1,9 +1,25 @@
-import { ISSUERS, PARTNERS } from './template';
+import { ISSUERS, partnersOf } from './template';
 
 // Cell-by-cell diff between two version data objects.
-// Returns [{ issuerId, issuerName, tenure, column, oldValue, newValue }]
+// Returns [{ issuerId, issuerName, tenure, column, oldValue, newValue, action? }]
+// Partner-list changes are reported as extra rows with action 'added'/'removed'.
 export function diffVersions(oldData, newData) {
   const changes = [];
+  const oldPartners = partnersOf(oldData);
+  const newPartners = partnersOf(newData);
+  const union = [...new Set([...oldPartners, ...newPartners])];
+
+  for (const p of newPartners) {
+    if (!oldPartners.includes(p)) {
+      changes.push({ issuerId: '_partners', issuerName: 'Partner list', tenure: '—', column: p, oldValue: null, newValue: null, action: 'added' });
+    }
+  }
+  for (const p of oldPartners) {
+    if (!newPartners.includes(p)) {
+      changes.push({ issuerId: '_partners', issuerName: 'Partner list', tenure: '—', column: p, oldValue: null, newValue: null, action: 'removed' });
+    }
+  }
+
   for (const issuer of ISSUERS) {
     for (const tenure of issuer.tenures) {
       const a = oldData?.[issuer.id]?.[tenure] || {};
@@ -18,7 +34,7 @@ export function diffVersions(oldData, newData) {
       };
       push('Actual', a.actual, b.actual);
       if (issuer.hasMaxAllowed) push('Max Allowed', a.maxAllowed, b.maxAllowed);
-      for (const p of PARTNERS) push(p, a.partners?.[p], b.partners?.[p]);
+      for (const p of union) push(p, a.partners?.[p], b.partners?.[p]);
     }
   }
   return changes;

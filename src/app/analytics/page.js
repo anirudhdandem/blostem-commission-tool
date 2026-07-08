@@ -2,15 +2,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import Shell from '@/components/Shell';
 import IssuerPills from '@/components/IssuerPills';
-import { PARTNERS, getIssuer } from '@/lib/template';
+import { getIssuer, partnersOf } from '@/lib/template';
 import { fmtRate, passOnPct, passOnBand, fmtDateTime } from '@/lib/ui';
 
 function Chip({ pct }) {
   if (pct === null) return <span className="chip chip-neutral"><span className="dot" />—</span>;
   const band = passOnBand(pct);
   return (
-    <span className={`chip chip-${band === 'over' ? 'critical' : band}`}>
-      <span className="dot" />{pct.toFixed(1)}%{band === 'over' ? ' ⚠' : ''}
+    <span className={`chip chip-${band}`}>
+      <span className="dot" />{pct.toFixed(1)}%{band === 'red' ? ' ⚠' : ''}
     </span>
   );
 }
@@ -24,6 +24,7 @@ export default function AnalyticsPage() {
   }, []);
 
   const issuer = getIssuer(issuerId);
+  const PARTNERS = useMemo(() => (version ? partnersOf(version.data) : []), [version]);
 
   const stats = useMemo(() => {
     if (!version) return null;
@@ -47,7 +48,7 @@ export default function AnalyticsPage() {
     const overall = covered.length ? covered.reduce((a, s) => a + s.avgPct, 0) / covered.length : null;
     const sorted = [...covered].sort((a, b) => b.avgPct - a.avgPct);
     return { partnerStats, covered, overall, highest: sorted[0] || null, lowest: sorted[sorted.length - 1] || null };
-  }, [version, issuerId, issuer]);
+  }, [version, issuerId, issuer, PARTNERS]);
 
   if (!version) return <Shell><div className="loading">Loading analytics…</div></Shell>;
 

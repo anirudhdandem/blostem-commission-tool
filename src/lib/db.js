@@ -1,7 +1,7 @@
 import { createClient } from '@libsql/client';
 import path from 'path';
 import fs from 'fs';
-import { buildSeedData } from './template';
+import { buildSeedData, BANK_PARTNER_RATES, ISSUERS, partnersOf } from './template';
 
 let client;
 let ready;
@@ -55,7 +55,39 @@ async function init() {
       sql: 'INSERT INTO versions (created_by, note, change_count, data) VALUES (?, ?, ?, ?)',
       args: ['system', 'Initial rates imported from Commission Tool CSV', 0, JSON.stringify(buildSeedData())],
     });
+  } else {
+    await seedBankPartnerRates(c);
   }
+}
+
+// One-time migration: older databases were seeded before banks had partner
+// rates. If every bank partner cell in the latest version is still empty,
+// save a new version with the derived rates from BANK_PARTNER_RATES.
+async function seedBankPartnerRates(c) {
+  const res = await c.execute('SELECT id, data FROM versions ORDER BY id DESC LIMIT 1');
+  if (!res.rows.length) return;
+  const data = JSON.parse(res.rows[0].data);
+  const banks = ISSUERS.filter((i) => i.type === 'bank');
+  const partners = partnersOf(data);
+  const hasAnyRate = banks.some((b) =>
+    partners.some((p) => data[b.id]?.Annual?.partners?.[p] != null)
+  );
+  if (hasAnyRate) return;
+
+  let changed = 0;
+  for (const b of banks) {
+    const row = data[b.id]?.Annual;
+    if (!row) continue;
+    for (const p of partners) {
+      const rate = BANK_PARTNER_RATES[b.id]?.[p];
+      if (rate != null) { row.partners[p] = rate; changed++; }
+    }
+  }
+  if (!changed) return;
+  await c.execute({
+    sql: 'INSERT INTO versions (created_by, note, change_count, data) VALUES (?, ?, ?, ?)',
+    args: ['system', 'Bank partner rates added (derived from NBFC pass-on averages)', changed, JSON.stringify(data)],
+  });
 }
 
 async function db() {

@@ -1,6 +1,6 @@
 import { listVersionsWithData } from '@/lib/db';
 import { getSession, unauthorized } from '@/lib/auth';
-import { getIssuer, PARTNERS } from '@/lib/template';
+import { getIssuer } from '@/lib/template';
 import { norm } from '@/lib/diff';
 
 // GET /api/versions/history?issuer=<id>&tenure=<tenure>&column=<'Actual'|'Max Allowed'|partner name>
@@ -19,10 +19,12 @@ export async function GET(req) {
   if (!issuer.tenures.includes(tenure)) {
     return Response.json({ error: 'Unknown tenure for this issuer.' }, { status: 400 });
   }
+  // Any other column name is treated as a partner — partner lists vary across
+  // versions, so we can't validate against a single static list.
   const validColumn =
     column === 'Actual' ||
     (column === 'Max Allowed' && issuer.hasMaxAllowed) ||
-    PARTNERS.includes(column);
+    (typeof column === 'string' && column.length > 0 && column.length <= 60);
   if (!validColumn) return Response.json({ error: 'Unknown column.' }, { status: 400 });
 
   const cellValue = (data) => {

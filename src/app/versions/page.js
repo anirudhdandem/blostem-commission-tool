@@ -104,9 +104,17 @@ export default function VersionsPage() {
                       <td style={{ textAlign: 'left' }}>{c.tenure}</td>
                       <td style={{ textAlign: 'left' }}>{c.column}</td>
                       <td>
-                        <span className="diff-old">{c.oldValue === null ? 'empty' : c.oldValue.toFixed(2)}</span>
-                        <span className="diff-arrow">→</span>
-                        <span className="diff-new">{c.newValue === null ? 'empty' : c.newValue.toFixed(2)}</span>
+                        {c.action ? (
+                          <span className={c.action === 'added' ? 'diff-new' : 'diff-old'} style={{ textDecoration: 'none' }}>
+                            partner {c.action}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="diff-old">{c.oldValue === null ? 'empty' : c.oldValue.toFixed(2)}</span>
+                            <span className="diff-arrow">→</span>
+                            <span className="diff-new">{c.newValue === null ? 'empty' : c.newValue.toFixed(2)}</span>
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))}

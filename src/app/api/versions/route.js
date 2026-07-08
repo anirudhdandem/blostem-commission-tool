@@ -1,6 +1,6 @@
 import { dbRun, listVersions, latestVersion } from '@/lib/db';
 import { getSession, unauthorized } from '@/lib/auth';
-import { ISSUERS, PARTNERS } from '@/lib/template';
+import { ISSUERS, PARTNERS } from '@/lib/template'; // PARTNERS = fallback default list
 import { diffVersions } from '@/lib/diff';
 
 export async function GET() {
@@ -32,10 +32,13 @@ export async function POST(req) {
   return Response.json({ ok: true, id: info.lastInsertRowid, changeCount: changes.length });
 }
 
-// Only accept known issuers/tenures/partners with numeric (or empty) values.
+// Only accept known issuers/tenures with numeric (or empty) values, keyed by
+// the partner list sent in the payload (falling back to the default list).
 function sanitize(data) {
   if (!data || typeof data !== 'object') return null;
-  const out = {};
+  const partnerList = cleanPartnerList(data._partners);
+  if (!partnerList) return null;
+  const out = { _partners: partnerList };
   for (const issuer of ISSUERS) {
     const src = data[issuer.id];
     if (!src || typeof src !== 'object') return null;
@@ -44,11 +47,27 @@ function sanitize(data) {
       const row = src[tenure];
       if (!row || typeof row !== 'object') return null;
       const partners = {};
-      for (const p of PARTNERS) partners[p] = num(row.partners?.[p]);
+      for (const p of partnerList) partners[p] = num(row.partners?.[p]);
       const cleanRow = { actual: num(row.actual), partners };
       if (issuer.hasMaxAllowed) cleanRow.maxAllowed = num(row.maxAllowed);
       out[issuer.id][tenure] = cleanRow;
     }
+  }
+  return out;
+}
+
+// Partner names: 1-60 chars, unique, at least one, at most 60 partners.
+function cleanPartnerList(list) {
+  if (list === undefined) return [...PARTNERS];
+  if (!Array.isArray(list) || list.length === 0 || list.length > 60) return null;
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    if (typeof raw !== 'string') return null;
+    const name = raw.trim().replace(/\s+/g, ' ').slice(0, 60);
+    if (!name || seen.has(name.toLowerCase())) return null;
+    seen.add(name.toLowerCase());
+    out.push(name);
   }
   return out;
 }

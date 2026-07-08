@@ -1,4 +1,4 @@
-import { ISSUERS, PARTNERS } from './template';
+import { ISSUERS, partnersOf } from './template';
 
 const fmt = (v) => (v === null || v === undefined || v === '' ? '' : Number(v).toFixed(2));
 const esc = (s) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
@@ -6,11 +6,12 @@ const esc = (s) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 // Full rates CSV in the same layout as the original "Commission Tool - NBFCs.csv",
 // with a Banks section appended in the same shape.
 export function buildRatesCsv(data) {
+  const PARTNERS = partnersOf(data);
   const cols = 2 + PARTNERS.length + 1; // tenure + actual + partners + max/blank
   const blank = ','.repeat(cols - 1);
   const lines = [];
   for (const issuer of ISSUERS.filter((i) => i.type === 'nbfc')) {
-    pushIssuer(lines, issuer, data, cols);
+    pushIssuer(lines, issuer, data, cols, PARTNERS);
     lines.push(blank);
   }
   lines.push(blank);
@@ -24,7 +25,7 @@ export function buildRatesCsv(data) {
   return lines.join('\n') + '\n';
 }
 
-function pushIssuer(lines, issuer, data, cols) {
+function pushIssuer(lines, issuer, data, cols, PARTNERS) {
   lines.push(pad([esc(issuer.name)], cols));
   const header = ['FD Tenure', issuer.actualLabel, ...PARTNERS];
   if (issuer.hasMaxAllowed) header.push('Max Allowed');
@@ -46,6 +47,7 @@ function pad(cells, cols) {
 // Overview CSV: Issuer, Type, Tenure, Partner, Actual Rate, Partner Rate,
 // Difference, Percentage Pass On.
 export function buildOverviewCsv(data, issuerId = null) {
+  const PARTNERS = partnersOf(data);
   const lines = ['Issuer,Type,FD Tenure,Partner,Actual Rate (%),Partner Rate (%),Difference (%),Percentage Pass On (%)'];
   const issuers = ISSUERS.filter((i) => !issuerId || i.id === issuerId);
   for (const issuer of issuers) {

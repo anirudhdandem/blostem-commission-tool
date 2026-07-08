@@ -6,6 +6,7 @@ const NAV = [
   { href: '/', icon: '▦', label: 'Rate Card' },
   { href: '/versions', icon: '↺', label: 'Version History' },
   { href: '/analytics', icon: '◔', label: 'Issuer Analytics' },
+  { href: '/partner-analytics', icon: '◑', label: 'Partner Analytics' },
   { href: '/overview', icon: '≣', label: 'Full Overview' },
 ];
 
